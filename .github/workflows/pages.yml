@@ -1,0 +1,41 @@
+name: Publish COCOSBEAUTY
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Prepare standalone COCOSBEAUTY site
+        run: |
+          mkdir -p public
+          curl --fail --location --retry 3 --max-time 180 'https://cocosbeauty.dearaudio16.chatgpt.site/COCOSBEAUTY-Black.html' -o public/index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          file = Path('public/index.html')
+          page = file.read_text(encoding='utf-8')
+          assert len(page) > 10_000_000 and 'data:video/mp4;base64,' in page and 'id="showcase"' in page and '</html>' in page, 'The full site was not transferred'
+          page = page.replace('<meta name="robots" content="noindex,follow">', '', 1)
+          page = page.replace('.cover blockquote {margin:0;', '.cover blockquote {margin:0;color:#24211f;', 1)
+          file.write_text(page, encoding='utf-8')
+          PY
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+      - name: Publish to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
